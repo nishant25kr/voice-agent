@@ -1,0 +1,20 @@
+{
+  "name": "voice-agent",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@types/express": "^5.0.6",
+    "@types/ws": "^8.18.2",
+    "@webrtc-node/webrtc": "^0.3.6",
+    "express": "^5.3.0",
+    "werift": "^0.29.4",
+    "ws": "^8.23.3"
+  }
+}
