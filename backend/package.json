@@ -10,10 +10,12 @@
     "typescript": "^5"
   },
   "dependencies": {
+    "@google/genai": "^3.11.1",
     "@types/express": "^5.0.6",
     "@types/ws": "^8.18.2",
     "@webrtc-node/webrtc": "^0.3.6",
     "express": "^5.3.0",
+    "opusscript": "^0.1.1",
     "werift": "^0.29.4",
     "ws": "^8.23.3"
   }

@@ -46,6 +46,13 @@ export function App() {
 
       await pc.addIceCandidate(msg.candidate);
     }
+    else if (msg.type === "tts-audio") {
+      console.log("audio comming ")
+      
+      const bytes = Uint8Array.from(atob(msg.data), (c) => c.charCodeAt(0));
+      const blob = new Blob([bytes], { type: "audio/wav" });
+      new Audio(URL.createObjectURL(blob)).play();
+    }
     else if (msg.type === "peer-left") {
       pc?.close();
       setStatus("Waiting for the other person")
@@ -70,8 +77,6 @@ export function App() {
     // Send our audio
     mic.getTracks().forEach((track: any) => pc.addTrack(track, mic));
 
-
-
     // Play their audio
     pc.ontrack = (e: any) => {
       const audio = new Audio();
@@ -79,14 +84,10 @@ export function App() {
       audio.play();
     };
 
-
     // Share each network address as soon as it is found
     pc.onicecandidate = (e: any) => {
-
       if (e.candidate) send({ type: "candidate", candidate: e.candidate });
     };
-
-
 
     pc.onconnectionstatechange = () => {
       setStatus(pc.connectionState)

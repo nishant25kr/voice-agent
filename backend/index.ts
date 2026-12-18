@@ -1,12 +1,20 @@
 import express from 'express'
 import { WebSocket as WsWebSocket, WebSocketServer } from "ws"
+import { MediaStreamTrack, RTCPeerConnection, RTCTrackEvent } from "werift"
+import { connectGemini } from './STT';
+import OpusScript from "opusscript"
 
-import { RTCPeerConnection } from "werift"
+const opusDecoder16k = new OpusScript(16000, 1, OpusScript.Application.VOIP);
 
 
+interface ReceivedRtpPacket {
+    payload: Buffer;
+}
 
 let pc: any
 let Status: string;
+const session = await connectGemini()
+
 
 const app = express()
 const server = app.listen(8080, () => {
@@ -14,7 +22,7 @@ const server = app.listen(8080, () => {
 })
 
 const wss = new WebSocketServer({ server })
-let sender: WsWebSocket;
+export let sender: WsWebSocket;
 
 wss.on("connection", (ws) => {
     sender = ws
@@ -36,26 +44,33 @@ wss.on("connection", (ws) => {
 
 })
 
-
 function createPeer() {
     pc = new RTCPeerConnection({
         iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
     });
 
-    pc.ontrack = (e: any) => {
-        console.log("got audio track");
-        e.transceiver.sender.replaceTrack(e.track);
-        e.transceiver.direction = "sendrecv";
+    pc.ontrack = (event: RTCTrackEvent) => {
+        const track: RTCTrackEvent["track"] = event.track;
+
+        if (track.kind === "audio") {
+            track.onReceiveRtp.subscribe((rtp: ReceivedRtpPacket) => {
+                try {
+                    const pcm16k: Buffer = opusDecoder16k.decode(rtp.payload);
+                    session.sendRealtimeInput({
+                        audio: {
+                            data: pcm16k.toString("base64"),
+                            mimeType: "audio/pcm;rate=16000",
+                        },
+                    });
+
+                } catch (err: unknown) {
+                    console.error("Opus decode error:", err);
+                }
+            });
+        }
     };
 
-
-
-    pc.onRemoteTransceiverAdded.subscribe((transceiver: any) => {
-        transceiver.onTrack.subscribe((track: any) => {
-            transceiver.sender.replaceTrack(track); // echo
-        });
-        transceiver.setDirection("sendrecv");
-    });
+    
 
     pc.connectionStateChange.subscribe((state: string) => console.log("state:", state));
 }
@@ -97,4 +112,4 @@ async function handleMessage(event: any) {
     } catch (error) {
         console.error("Failed to handle signaling message:", error);
     }
-}
+}   
