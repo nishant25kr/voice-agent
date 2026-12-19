@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { tts } from "./TTS";
+import type { MediaStreamTrack } from "werift";
 
 const apiKey = process.env.GEMINI_API_KEY;
 if (!apiKey) {
@@ -7,7 +8,10 @@ if (!apiKey) {
 }
 
 
-export async function voice_model(text: string) {
+export async function voice_model(
+    text: string,
+    getTtsTrack: () => MediaStreamTrack<"audio">
+) {
 
     const ai = new GoogleGenAI({
         apiKey,
@@ -15,13 +19,25 @@ export async function voice_model(text: string) {
     });
 
 
-    const output = await ai.interactions.create({
+    const stream = await ai.interactions.create({
         model: "gemini-3.5-flash",
-        input: text
+        input: text,
+        stream: true,
+
     });
 
-    console.log(output.output_text)
+    let responseText = "";
 
-    tts(output.output_text!)
+    for await (const event of stream) {
+        if (event.event_type === "step.delta") {
+            if (event.delta.type === "text") {
+                responseText += event.delta.text ?? "";
+            }
+        }
+    }
 
+    if (responseText) {
+        console.log(responseText);
+        await tts(responseText, getTtsTrack);
+    }
 }

@@ -1,34 +1,40 @@
 import { GoogleGenAI, Modality } from '@google/genai';
 import { voice_model } from './agent';
+import type { MediaStreamTrack } from 'werift';
 
 const apiKey = process.env.GEMINI_API_KEY;
 
-const ai = new GoogleGenAI({
-    apiKey,
-    httpOptions: { apiVersion: "v1beta" }
-});
+const ai = new GoogleGenAI({ httpOptions: { apiVersion: "v1beta" } });
+const model = 'gemini-transcribe-live-1';
 
-export async function connectGemini() {
+const config = {
+    responseModalities: [Modality.TEXT],
+    inputAudioTranscription: {
+        languageCodes: [], // Automatic language detection
+    },
+};
+
+
+export async function connectGemini(
+    getTtsTrack: () => MediaStreamTrack<"audio">
+) {
     const session = await ai.live.connect({
-        model: "gemini-transcribe-live-1",
+        model: model,
 
-        config: {
-            responseModalities: [Modality.TEXT],
-            inputAudioTranscription: {
-                languageCodes: [],
-            },
-        },
+        config: config,
 
         callbacks: {
             onopen: () => console.log("Gemini connected"),
 
-            onmessage: async(message) => {
-                const transcription = message.serverContent?.inputTranscription;
-
-                if (transcription) {
-                    console.log("Transcript:", transcription.text);
-                    await voice_model(transcription.text!)
-                    
+            onmessage: async (message) => {
+                const content = message.serverContent;
+                if (content?.interimInputTranscription) {
+                    // Update live subtitle preview on screen
+                    console.log(content.interimInputTranscription.text);
+                }
+                if (content?.inputTranscription) {
+                    // console.log('Transcript:', content.inputTranscription.text);
+                    await voice_model(content.inputTranscription.text!, getTtsTrack)
                 }
             },
 

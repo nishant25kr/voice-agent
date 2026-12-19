@@ -11,9 +11,15 @@ interface ReceivedRtpPacket {
     payload: Buffer;
 }
 
-let pc: any
+export let pc: any
 let Status: string;
-const session = await connectGemini()
+let ttsTrack: MediaStreamTrack<"audio"> | undefined;
+let session: any;
+
+session = await connectGemini(() => {
+    if (!ttsTrack) throw new Error("TTS audio track is not ready");
+    return ttsTrack;
+});
 
 
 const app = express()
@@ -49,6 +55,7 @@ function createPeer() {
         iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
     });
 
+
     pc.ontrack = (event: RTCTrackEvent) => {
         const track: RTCTrackEvent["track"] = event.track;
 
@@ -70,10 +77,11 @@ function createPeer() {
         }
     };
 
-    
+
 
     pc.connectionStateChange.subscribe((state: string) => console.log("state:", state));
 }
+
 
 async function handleMessage(event: any) {
     try {
@@ -83,6 +91,8 @@ async function handleMessage(event: any) {
         if (msg.type === "offer") {
             createPeer();
             await pc.setRemoteDescription(msg);
+            ttsTrack = new MediaStreamTrack({ kind: "audio" });
+            pc.addTrack(ttsTrack);
             await pc.setLocalDescription(await pc.createAnswer());
 
             if (pc.iceGatheringState !== "complete") {
